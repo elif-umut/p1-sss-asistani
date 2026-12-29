@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Akıllı SSS Asistanı</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f1f5f9;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 16px;
+    }
+    .kart {
+      width: 100%;
+      max-width: 480px;
+      height: 620px;
+      background: #ffffff;
+      border-radius: 16px;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .baslik {
+      background: #0f766e;
+      color: #ffffff;
+      padding: 16px 20px;
+    }
+    .baslik h1 { font-size: 1.05rem; font-weight: 600; }
+    .baslik p { font-size: 0.8rem; opacity: 0.9; margin-top: 2px; }
+    .mesajlar {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .mesaj {
+      max-width: 82%;
+      padding: 10px 14px;
+      border-radius: 14px;
+      font-size: 0.92rem;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+    .bot { background: #f1f5f9; color: #0f172a; align-self: flex-start; border-bottom-left-radius: 4px; }
+    .kullanici { background: #0f766e; color: #ffffff; align-self: flex-end; border-bottom-right-radius: 4px; }
+    .ornekler {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 0 16px 10px;
+    }
+    .ornek-btn {
+      background: #f0fdfa;
+      color: #0f766e;
+      border: 1px solid #99f6e4;
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    .ornek-btn:hover { background: #ccfbf1; }
+    form {
+      display: flex;
+      gap: 8px;
+      padding: 12px 16px;
+      border-top: 1px solid #e2e8f0;
+    }
+    input {
+      flex: 1;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      outline: none;
+    }
+    input:focus { border-color: #0f766e; }
+    button[type="submit"] {
+      background: #0f766e;
+      color: #ffffff;
+      border: none;
+      border-radius: 10px;
+      padding: 0 18px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button[type="submit"]:disabled { opacity: 0.6; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <div class="kart">
+    <div class="baslik">
+      <h1>Klinik Asistanı</h1>
+      <p>Sadece resmi bilgi bankamızdan anında yanıt</p>
+    </div>
+
+    <div id="mesajlar" class="mesajlar">
+      <div class="mesaj bot">Merhaba! Çalışma saatleri, otopark, randevu veya işlemler hakkında soru sorabilirsiniz.</div>
+    </div>
+
+    <div class="ornekler">
+      <button type="button" class="ornek-btn">Otopark var mı?</button>
+      <button type="button" class="ornek-btn">Çalışma saatleriniz nedir?</button>
+      <button type="button" class="ornek-btn">İmplant fiyatınız nedir?</button>
+    </div>
+
+    <form id="soru-formu">
+      <input id="soru-kutusu" type="text" placeholder="Sorunuzu yazın..." autocomplete="off" />
+      <button id="gonder-btn" type="submit">Gönder</button>
+    </form>
+  </div>
+
+  <script>
+    const mesajlarDiv = document.getElementById("mesajlar");
+    const form = document.getElementById("soru-formu");
+    const girdi = document.getElementById("soru-kutusu");
+    const gonderBtn = document.getElementById("gonder-btn");
+
+    function mesajEkle(metin, tur) {
+      const div = document.createElement("div");
+      div.className = `mesaj ${tur}`;
+      div.textContent = metin;
+      mesajlarDiv.appendChild(div);
+      mesajlarDiv.scrollTop = mesajlarDiv.scrollHeight;
+      return div;
+    }
+
+    async function soruGonder(soruMetni) {
+      const temiz = soruMetni.trim();
+      if (!temiz) return;
+
+      mesajEkle(temiz, "kullanici");
+      girdi.value = "";
+      gonderBtn.disabled = true;
+      const beklemeBalonu = mesajEkle("Yanıt hazırlanıyor...", "bot");
+
+      try {
+        const yanit = await fetch("/sor", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ soru: temiz })
+        });
+
+        const veri = await yanit.json();
+        if (!yanit.ok) {
+          beklemeBalonu.textContent = veri.detail || "Bir hata oluştu.";
+        } else {
+          beklemeBalonu.textContent = veri.cevap;
+        }
+      } catch (hata) {
+        beklemeBalonu.textContent = "Sunucuya bağlanılamadı.";
+      } finally {
+        gonderBtn.disabled = false;
+        girdi.focus();
+      }
+    }
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      soruGonder(girdi.value);
+    });
+
+    document.querySelectorAll(".ornek-btn").forEach((btn) => {
+      btn.addEventListener("click", () => soruGonder(btn.textContent));
+    });
+  </script>
+</body>
+</html>
